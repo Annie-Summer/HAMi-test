@@ -137,7 +137,7 @@ func TestDeviceUsageList_Less(t *testing.T) {
 			expectedLess: true,
 		},
 		{
-			name:   "Binpack policy with different Numa true",
+			name:   "Binpack: score primary, lower score sorts first across NUMA",
 			policy: "binpack",
 			deviceLists: []*DeviceListsScore{
 				{Device: &device.DeviceUsage{Numa: 1, Used: 10}, Score: 10},
@@ -146,16 +146,34 @@ func TestDeviceUsageList_Less(t *testing.T) {
 			expectedLess: true,
 		},
 		{
-			name:   "Binpack policy with different Numa false",
+			name:   "Binpack: score primary, higher score sorts last even on lower NUMA",
 			policy: "binpack",
 			deviceLists: []*DeviceListsScore{
 				{Device: &device.DeviceUsage{Numa: 0, Used: 10}, Score: 10},
 				{Device: &device.DeviceUsage{Numa: 1, Used: 20}, Score: 20},
 			},
+			expectedLess: true,
+		},
+		{
+			name:   "Binpack: NUMA tiebreaker when scores equal",
+			policy: "binpack",
+			deviceLists: []*DeviceListsScore{
+				{Device: &device.DeviceUsage{Numa: 0}, Score: 15},
+				{Device: &device.DeviceUsage{Numa: 1}, Score: 15},
+			},
+			expectedLess: true,
+		},
+		{
+			name:   "Binpack: score primary over NUMA, high-NUMA high-score sorts last",
+			policy: "binpack",
+			deviceLists: []*DeviceListsScore{
+				{Device: &device.DeviceUsage{Numa: 1}, Score: 20},
+				{Device: &device.DeviceUsage{Numa: 0}, Score: 10},
+			},
 			expectedLess: false,
 		},
 		{
-			name:   "Spread policy with same Numa",
+			name:   "Spread: score primary, higher score sorts first",
 			policy: "spread",
 			deviceLists: []*DeviceListsScore{
 				{Device: &device.DeviceUsage{Numa: 0, Used: 10}, Score: 10},
@@ -164,7 +182,7 @@ func TestDeviceUsageList_Less(t *testing.T) {
 			expectedLess: false,
 		},
 		{
-			name:   "Spread policy with different Numa false",
+			name:   "Spread: score primary, lower score sorts last across NUMA",
 			policy: "spread",
 			deviceLists: []*DeviceListsScore{
 				{Device: &device.DeviceUsage{Numa: 1, Used: 10}, Score: 10},
@@ -173,11 +191,20 @@ func TestDeviceUsageList_Less(t *testing.T) {
 			expectedLess: false,
 		},
 		{
-			name:   "Spread policy with different Numa true",
+			name:   "Spread: score primary over NUMA, high-NUMA high-score sorts first",
 			policy: "spread",
 			deviceLists: []*DeviceListsScore{
-				{Device: &device.DeviceUsage{Numa: 0, Used: 10}, Score: 10},
-				{Device: &device.DeviceUsage{Numa: 1, Used: 20}, Score: 20},
+				{Device: &device.DeviceUsage{Numa: 1}, Score: 20},
+				{Device: &device.DeviceUsage{Numa: 0}, Score: 10},
+			},
+			expectedLess: true,
+		},
+		{
+			name:   "Spread: NUMA tiebreaker when scores equal",
+			policy: "spread",
+			deviceLists: []*DeviceListsScore{
+				{Device: &device.DeviceUsage{Numa: 0}, Score: 15},
+				{Device: &device.DeviceUsage{Numa: 1}, Score: 15},
 			},
 			expectedLess: true,
 		},
