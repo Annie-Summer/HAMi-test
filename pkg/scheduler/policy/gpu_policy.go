@@ -45,6 +45,13 @@ func (l DeviceUsageList) Swap(i, j int) {
 func (l DeviceUsageList) Less(i, j int) bool {
 	si, sj := l.DeviceLists[i].Score, l.DeviceLists[j].Score
 	ni, nj := l.DeviceLists[i].Device.Numa, l.DeviceLists[j].Device.Numa
+	if l.Policy == util.GPUSchedulerPolicyMutex.String() {
+		ui, uj := l.DeviceLists[i].Device.Used, l.DeviceLists[j].Device.Used
+		if ui != uj {
+			return ui > uj // busy GPUs first, idle GPUs at tail (picked first by Fit)
+		}
+		return ni < nj
+	}
 	if l.Policy == util.GPUSchedulerPolicyBinpack.String() {
 		if si != sj {
 			return si < sj
