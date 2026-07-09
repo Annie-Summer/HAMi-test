@@ -164,24 +164,19 @@ func (dev *Devices) MutateAdmission(ctr *corev1.Container, p *corev1.Pod) (bool,
 		}
 	}
 
-	if isHAMiCore {
-		klog.V(3).Infof("Ascend core resource detected, injecting postStart lifecycle for container %s", ctr.Name)
-
-		if ctr.Lifecycle == nil {
-			ctr.Lifecycle = &corev1.Lifecycle{}
-		}
-
-		// Inject PostStart hook to start the limiter process
-		if ctr.Lifecycle.PostStart == nil {
-			ctr.Lifecycle.PostStart = &corev1.LifecycleHandler{
-				Exec: &corev1.ExecAction{
-					Command: []string{
-						"bash",
-						"-c",
-						"export RUST_LOG=info\n/hami-vnpu-core/limiter > /tmp/limiter_manager.log 2>&1 &",
-					},
+	if ctr.Lifecycle == nil {
+		ctr.Lifecycle = &corev1.Lifecycle{}
+	}
+	if ctr.Lifecycle.PostStart == nil {
+		klog.V(4).Infof("Injecting self-detecting hami-vnpu-core limiter PostStart hook for container %s", ctr.Name)
+		ctr.Lifecycle.PostStart = &corev1.LifecycleHandler{
+			Exec: &corev1.ExecAction{
+				Command: []string{
+					"sh",
+					"-c",
+					"[ -x /hami-vnpu-core/limiter ] && (export RUST_LOG=info; /hami-vnpu-core/limiter > /tmp/limiter_manager.log 2>&1 &) || true",
 				},
-			}
+			},
 		}
 	}
 
@@ -257,6 +252,8 @@ func (dev *Devices) PatchAnnotations(pod *corev1.Pod, annoInput *map[string]stri
 				} else {
 					_, temp := dev.trimMemory(int64(val.Usedmem))
 					info.Temp = temp
+					info.Memory = int64(val.Usedmem)
+					info.Core = val.Usedcores
 				}
 
 				rtInfo = append(rtInfo, info)
@@ -467,23 +464,10 @@ func (npu *Devices) Fit(devices []*device.DeviceUsage, request device.ContainerD
 		}
 	}
 
-	var totalMemPerCard int32 = 0
-	if len(devices) > 0 {
-		totalMemPerCard = devices[0].Totalmem
-	}
-
 	if isHAMiCore && !nodeSupportHamiCore {
 		reason[common.ModeNotFit]++
 		klog.V(4).InfoS("Node filtered: pod requests hami-core but node does not support it", "pod", klog.KObj(pod))
 		return false, nil, common.GenReason(reason, len(devices))
-	}
-
-	if request.Memreq > 0 && request.Memreq < totalMemPerCard && request.Nums > 0 {
-		if nodeSupportHamiCore && !isHAMiCore {
-			reason[common.ModeNotFit]++
-			klog.V(4).InfoS("Node filtered: node reserved for hami-core but pod is legacy vNPU", "pod", klog.KObj(pod))
-			return false, nil, common.GenReason(reason, len(devices))
-		}
 	}
 	klog.V(4).InfoS("Fit: vnpu-mode annotation", "pod", pod.Name, "vnpuMode", vnpuMode)
 
