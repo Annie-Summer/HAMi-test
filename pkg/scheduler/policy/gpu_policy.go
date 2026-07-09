@@ -43,17 +43,26 @@ func (l DeviceUsageList) Swap(i, j int) {
 }
 
 func (l DeviceUsageList) Less(i, j int) bool {
-	if l.Policy == util.GPUSchedulerPolicyBinpack.String() {
-		if l.DeviceLists[i].Device.Numa == l.DeviceLists[j].Device.Numa {
-			return l.DeviceLists[i].Score < l.DeviceLists[j].Score
+	si, sj := l.DeviceLists[i].Score, l.DeviceLists[j].Score
+	ni, nj := l.DeviceLists[i].Device.Numa, l.DeviceLists[j].Device.Numa
+	if l.Policy == util.GPUSchedulerPolicyMutex.String() {
+		ui, uj := l.DeviceLists[i].Device.Used, l.DeviceLists[j].Device.Used
+		if ui != uj {
+			return ui > uj // busy GPUs first, idle GPUs at tail (picked first by Fit)
 		}
-		return l.DeviceLists[i].Device.Numa > l.DeviceLists[j].Device.Numa
+		return ni < nj
+	}
+	if l.Policy == util.GPUSchedulerPolicyBinpack.String() {
+		if si != sj {
+			return si < sj
+		}
+		return ni < nj
 	}
 	// default policy is spread
-	if l.DeviceLists[i].Device.Numa == l.DeviceLists[j].Device.Numa {
-		return l.DeviceLists[i].Score > l.DeviceLists[j].Score
+	if si != sj {
+		return si > sj
 	}
-	return l.DeviceLists[i].Device.Numa < l.DeviceLists[j].Device.Numa
+	return ni < nj
 }
 
 func (l DeviceUsageList) DeepCopy() DeviceUsageList {
