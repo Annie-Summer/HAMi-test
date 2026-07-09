@@ -768,6 +768,7 @@ func (s *Scheduler) Filter(args extenderv1.ExtenderArgs) (*extenderv1.ExtenderFi
 		if removed {
 			s.quotaManager.AddUsage(args.Pod, pi.Devices)
 			s.podManager.AddPod(args.Pod, pi.NodeID, pi.Devices)
+			removed = false
 		}
 	}
 	nodeUsage, _, failedNodes, err := s.getNodesUsage(args.NodeNames, args.Pod)
